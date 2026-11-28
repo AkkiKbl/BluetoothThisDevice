@@ -1,0 +1,44 @@
+# Rust / Tauri build output
+target/
+src-tauri/target/
+src-tauri/gen/
+
+# Generated mobile icons (Windows-only app)
+src-tauri/icons/android/
+src-tauri/icons/ios/
+
+# Installers and bundles
+*.exe
+*.msi
+*.nsis
+
+# Node (if a frontend toolchain is added later)
+node_modules/
+dist/
+
+# Environment and secrets
+.env
+.env.*
+
+# AI assistant files
+.claude/
+.claude-flow/
+.codesight/
+.cursor/
+.windsurf/
+.aider*
+.continue/
+.github/copilot-instructions.md
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+.mcp.json
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
