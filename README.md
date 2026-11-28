@@ -81,3 +81,7 @@ bluetoothThisDevice/
 - Windows only (relies on the WinRT audio playback connection API).
 - Audio direction is phone to PC only; the PC does not send audio to the phone.
 - Connections are not restored automatically after the app restarts.
+
+## License
+
+Released under the [MIT License](LICENSE). Copyright (c) 2026 Akshay Kubal.

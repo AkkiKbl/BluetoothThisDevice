@@ -2,6 +2,8 @@
 name = "bluetooth-this-device"
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
+authors = ["Akshay Kubal"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
