@@ -17,7 +17,7 @@ use tauri::{
 };
 use windows::{
     core::HSTRING,
-    Devices::Enumeration::DeviceInformation,
+    Devices::Enumeration::{DeviceInformation, DeviceWatcher, DeviceWatcherStatus},
     Foundation::TypedEventHandler,
     Media::Audio::{
         AudioPlaybackConnection, AudioPlaybackConnectionOpenResultStatus,
@@ -78,11 +78,21 @@ fn opened(entry: &Entry) -> bool {
 }
 
 fn list_blocking(app: &AppHandle) -> Result<Vec<Device>, String> {
-    let selector = AudioPlaybackConnection::GetDeviceSelector().map_err(err)?;
-    let found = DeviceInformation::FindAllAsyncAqsFilter(&selector)
-        .map_err(err)?
-        .get()
-        .map_err(err)?;
+    ensure_watcher(app);
+    let selector = AudioPlaybackConnection::GetDeviceSelector().map_err(|e| {
+        format!("Bluetooth audio discovery unavailable: {e}. Check Bluetooth settings.")
+    })?;
+    let enumeration = DeviceInformation::FindAllAsyncAqsFilter(&selector).map_err(err)?;
+    wait_until(
+        Instant::now() + Duration::from_secs(10),
+        &AtomicBool::new(false),
+        || enumeration.Status().map(|s| s.0 == 0).map_err(err),
+        || {
+            let _ = enumeration.Cancel();
+        },
+    )
+    .map_err(|e| format!("Bluetooth device enumeration failed: {e}"))?;
+    let found = enumeration.GetResults().map_err(err)?;
     let conns = app.state::<Connections>();
     let ids: Vec<_> = conns.0.lock().map_err(err)?.keys().cloned().collect();
     for id in ids {
@@ -316,6 +326,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn watcher_recovery_distinguishes_active_and_failed_states() {
+        assert!(watcher_healthy(DeviceWatcherStatus::Started));
+        assert!(watcher_healthy(DeviceWatcherStatus::EnumerationCompleted));
+        assert!(watcher_healthy(DeviceWatcherStatus::Stopping));
+        assert!(!watcher_healthy(DeviceWatcherStatus::Created));
+        assert!(!watcher_healthy(DeviceWatcherStatus::Stopped));
+        assert!(!watcher_healthy(DeviceWatcherStatus::Aborted));
+    }
+
+    #[test]
     fn closing_reservation_blocks_connect_and_cannot_be_taken_twice() {
         let mut map = HashMap::new();
         map.insert("phone".into(), Entry::Closing);
@@ -392,11 +412,131 @@ async fn disconnect_device(app: AppHandle, id: String) -> Result<(), String> {
         .map_err(err)?
 }
 
+#[derive(Default)]
+struct DiscoveryState(Mutex<Option<DiscoveryWatcher>>, Mutex<Option<Instant>>);
+
+fn watcher_healthy(status: DeviceWatcherStatus) -> bool {
+    matches!(
+        status,
+        DeviceWatcherStatus::Started
+            | DeviceWatcherStatus::EnumerationCompleted
+            | DeviceWatcherStatus::Stopping
+    )
+}
+
+fn ensure_watcher(app: &AppHandle) {
+    let state = app.state::<DiscoveryState>();
+    let Ok(mut watcher) = state.0.lock() else {
+        return;
+    };
+    if watcher
+        .as_ref()
+        .and_then(|w| w.watcher.Status().ok())
+        .is_some_and(watcher_healthy)
+    {
+        return;
+    }
+    let Ok(mut last_attempt) = state.1.lock() else {
+        return;
+    };
+    if last_attempt.is_some_and(|last| last.elapsed() < Duration::from_secs(5)) {
+        return;
+    }
+    *last_attempt = Some(Instant::now());
+    drop(watcher.take());
+    match watch_devices(app) {
+        Ok(new_watcher) => *watcher = Some(new_watcher),
+        Err(error) => eprintln!("Bluetooth discovery watcher unavailable: {error}"),
+    }
+}
+
+struct DiscoveryWatcher {
+    watcher: DeviceWatcher,
+    added: Option<i64>,
+    updated: Option<i64>,
+    removed: Option<i64>,
+    stopped: Option<i64>,
+}
+
+impl Drop for DiscoveryWatcher {
+    fn drop(&mut self) {
+        if let Some(t) = self.added {
+            let _ = self.watcher.RemoveAdded(t);
+        }
+        if let Some(t) = self.updated {
+            let _ = self.watcher.RemoveUpdated(t);
+        }
+        if let Some(t) = self.removed {
+            let _ = self.watcher.RemoveRemoved(t);
+        }
+        if let Some(t) = self.stopped {
+            let _ = self.watcher.RemoveStopped(t);
+        }
+        let _ = self.watcher.Stop();
+    }
+}
+
+fn watch_devices(app: &AppHandle) -> Result<DiscoveryWatcher, String> {
+    let selector = AudioPlaybackConnection::GetDeviceSelector().map_err(|e| {
+        format!("Bluetooth audio discovery unavailable: {e}. Check Bluetooth settings.")
+    })?;
+    let watcher = DeviceInformation::CreateWatcherAqsFilter(&selector).map_err(err)?;
+    let mut guard = DiscoveryWatcher {
+        watcher,
+        added: None,
+        updated: None,
+        removed: None,
+        stopped: None,
+    };
+    let handle = app.clone();
+    guard.added = Some(
+        guard
+            .watcher
+            .Added(&TypedEventHandler::new(move |_, _| {
+                let _ = handle.emit("devices-changed", ());
+                Ok(())
+            }))
+            .map_err(err)?,
+    );
+    let handle = app.clone();
+    guard.updated = Some(
+        guard
+            .watcher
+            .Updated(&TypedEventHandler::new(move |_, _| {
+                let _ = handle.emit("devices-changed", ());
+                Ok(())
+            }))
+            .map_err(err)?,
+    );
+    let handle = app.clone();
+    guard.removed = Some(
+        guard
+            .watcher
+            .Removed(&TypedEventHandler::new(move |_, _| {
+                let _ = handle.emit("devices-changed", ());
+                Ok(())
+            }))
+            .map_err(err)?,
+    );
+    let handle = app.clone();
+    guard.stopped = Some(
+        guard
+            .watcher
+            .Stopped(&TypedEventHandler::new(move |_, _| {
+                let _ = handle.emit("devices-changed", ());
+                Ok(())
+            }))
+            .map_err(err)?,
+    );
+    guard.watcher.Start().map_err(err)?;
+    Ok(guard)
+}
 fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
+        let _ = app.emit("devices-changed", ());
     }
 }
 
@@ -407,12 +547,14 @@ fn main() {
             None,
         ))
         .manage(Connections::default())
+        .manage(DiscoveryState::default())
         .invoke_handler(tauri::generate_handler![
             list_devices,
             connect_device,
             disconnect_device
         ])
         .setup(|app| {
+            ensure_watcher(app.handle());
             let open = MenuItem::with_id(app, "open", "Open devices", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &quit])?;
