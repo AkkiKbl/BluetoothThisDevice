@@ -13,7 +13,7 @@ use serde::Serialize;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, WindowEvent,
+    AppHandle, Emitter, Manager, RunEvent, WindowEvent,
 };
 use windows::{
     core::HSTRING,
@@ -26,7 +26,64 @@ use windows::{
 };
 
 #[derive(Default)]
-struct Connections(Mutex<HashMap<String, Entry>>);
+struct Connections(Mutex<HashMap<String, Entry>>, AtomicBool, AtomicBool);
+
+impl Connections {
+    fn reserve(&self, id: &str) -> Result<Option<Reservation>, String> {
+        let mut map = self.0.lock().map_err(err)?;
+        if self.1.load(Ordering::Acquire) {
+            return Err("Application is shutting down.".into());
+        }
+        reserve(&mut map, id)
+    }
+
+    // Mark the state before the exit handler yields to the cleanup worker.
+    fn begin_shutdown(&self) -> bool {
+        let map = self.0.lock().unwrap_or_else(|poison| poison.into_inner());
+        let first = !self.1.swap(true, Ordering::AcqRel);
+        for entry in map.values() {
+            if let Entry::Pending(cancelled) = entry {
+                cancelled.store(true, Ordering::Release);
+            }
+        }
+        first
+    }
+
+    // Keep reservations until their workers finish native cleanup. No new
+    // reservations can be created once shutdown starts.
+    fn shutdown(&self) {
+        self.begin_shutdown();
+        loop {
+            let live = {
+                let mut map = self.0.lock().unwrap_or_else(|poison| poison.into_inner());
+                if map.is_empty() {
+                    break;
+                }
+                let ids: Vec<_> = map
+                    .iter()
+                    .filter_map(|(id, entry)| matches!(entry, Entry::Live(_)).then_some(id.clone()))
+                    .collect();
+                ids.into_iter()
+                    .filter_map(|id| take_for_close(&mut map, &id).map(|live| (id, live)))
+                    .collect::<Vec<_>>()
+            };
+            if live.is_empty() {
+                std::thread::sleep(Duration::from_millis(25));
+            }
+            for (id, mut connection) in live {
+                if let Err(error) = connection.close() {
+                    eprintln!("Bluetooth shutdown cleanup: {error}");
+                }
+                drop(connection);
+                self.0
+                    .lock()
+                    .unwrap_or_else(|poison| poison.into_inner())
+                    .remove(&id);
+            }
+        }
+        self.2.store(true, Ordering::Release);
+    }
+}
 
 enum Entry {
     Pending(Arc<AtomicBool>),
@@ -151,7 +208,7 @@ fn reserve(map: &mut HashMap<String, Entry>, id: &str) -> Result<Option<Reservat
 
 fn connect_blocking(app: &AppHandle, id: String) -> Result<(), String> {
     let conns = app.state::<Connections>();
-    let reservation = reserve(&mut *conns.0.lock().map_err(err)?, &id)?;
+    let reservation = conns.reserve(&id)?;
     let Some((cancelled, previous)) = reservation else {
         return Ok(());
     };
@@ -168,6 +225,9 @@ fn connect_blocking(app: &AppHandle, id: String) -> Result<(), String> {
         }
     }
     let result = (|| {
+        if cancelled.load(Ordering::Acquire) {
+            return Err("Connection cancelled.".into());
+        }
         let conn =
             AudioPlaybackConnection::TryCreateFromId(&HSTRING::from(id.as_str())).map_err(err)?;
         let mut live = LiveConnection {
@@ -204,6 +264,9 @@ fn connect_blocking(app: &AppHandle, id: String) -> Result<(), String> {
             },
         )?;
         start.GetResults().map_err(err)?;
+        if cancelled.load(Ordering::Acquire) {
+            return Err("Connection cancelled.".into());
+        }
         let open = live.conn.OpenAsync().map_err(err)?;
         wait_until(
             deadline,
@@ -347,6 +410,35 @@ mod tests {
     }
 
     #[test]
+    fn shutdown_cancels_all_pending_operations_and_blocks_new_ones() {
+        let conns = Arc::new(Connections::default());
+        let (first, _) = conns.reserve("first").unwrap().unwrap();
+        let (second, _) = conns.reserve("second").unwrap().unwrap();
+        assert!(conns.begin_shutdown());
+        assert!(first.load(Ordering::Acquire));
+        assert!(second.load(Ordering::Acquire));
+        assert!(conns.reserve("third").is_err());
+        let worker = conns.clone();
+        let cleanup = std::thread::spawn(move || worker.shutdown());
+        // Simulate asynchronous native cleanup finishing after exit was requested.
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(!conns.2.load(Ordering::Acquire));
+        conns.0.lock().unwrap().remove("first");
+        conns.0.lock().unwrap().remove("second");
+        cleanup.join().unwrap();
+        assert!(conns.2.load(Ordering::Acquire));
+        assert!(conns.0.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn shutdown_is_idempotent() {
+        let conns = Connections::default();
+        conns.shutdown();
+        conns.shutdown();
+        assert!(conns.reserve("phone").is_err());
+    }
+
+    #[test]
     fn duplicate_reservation_is_rejected() {
         let mut map = HashMap::new();
         assert!(reserve(&mut map, "phone").unwrap().is_some());
@@ -429,6 +521,9 @@ fn ensure_watcher(app: &AppHandle) {
     let Ok(mut watcher) = state.0.lock() else {
         return;
     };
+    if app.state::<Connections>().1.load(Ordering::Acquire) {
+        return;
+    }
     if watcher
         .as_ref()
         .and_then(|w| w.watcher.Status().ok())
@@ -542,6 +637,9 @@ fn show_main(app: &AppHandle) {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            show_main(app)
+        }))
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
@@ -560,7 +658,11 @@ fn main() {
             let menu = Menu::with_items(app, &[&open, &quit])?;
 
             TrayIconBuilder::new()
-                .icon(app.default_window_icon().unwrap().clone())
+                .icon(
+                    app.default_window_icon()
+                        .ok_or("Application icon missing")?
+                        .clone(),
+                )
                 .tooltip("Bluetooth This Device")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
@@ -589,6 +691,28 @@ fn main() {
                 let _ = window.hide();
             }
         })
-        .run(tauri::generate_context!())
-        .expect("error while running app");
+        .build(tauri::generate_context!())
+        .expect("error while initializing app")
+        .run(|app, event| {
+            if let RunEvent::ExitRequested { api, .. } = event {
+                let conns = app.state::<Connections>();
+                if !conns.2.load(Ordering::Acquire) {
+                    api.prevent_exit();
+                    if conns.begin_shutdown() {
+                        let app = app.clone();
+                        tauri::async_runtime::spawn_blocking(move || {
+                            let watcher = app
+                                .state::<DiscoveryState>()
+                                .0
+                                .lock()
+                                .unwrap_or_else(|poison| poison.into_inner())
+                                .take();
+                            drop(watcher);
+                            app.state::<Connections>().shutdown();
+                            app.exit(0);
+                        });
+                    }
+                }
+            }
+        });
 }

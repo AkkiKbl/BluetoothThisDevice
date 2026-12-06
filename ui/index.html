@@ -3,26 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Bluetooth This Device</title>
-<style>
-  :root { color-scheme: dark; font-family: "Segoe UI", sans-serif; }
-  body { margin: 0; padding: 20px; background: #1b1d23; color: #e8e9ed; }
-  h1 { font-size: 18px; margin: 0 0 4px; }
-  p.hint { margin: 0 0 16px; color: #9a9eab; font-size: 12.5px; line-height: 1.45; }
-  .row { display: flex; align-items: center; gap: 10px; padding: 12px;
-         background: #262932; border-radius: 8px; margin-bottom: 8px; }
-  .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .row button { flex-shrink: 0; }
-  .dot { flex-shrink: 0; width: 9px; height: 9px; border-radius: 50%; background: #555; }
-  .dot.on { background: #3ddc84; }
-  button { border: 0; border-radius: 6px; padding: 7px 14px; cursor: pointer;
-           background: #3b82f6; color: #fff; font: inherit; }
-  button.off { background: #4a4e5a; }
-  button:disabled { opacity: .5; cursor: default; }
-  #status { margin-top: 12px; font-size: 12.5px; color: #f2a65a; min-height: 18px; }
-  #refresh { background: transparent; border: 1px solid #4a4e5a; margin-top: 8px; }
-  .startup { display: flex; align-items: center; gap: 8px; margin-top: 16px;
-             font-size: 13px; cursor: pointer; }
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
   <h1>Bluetooth This Device</h1>
@@ -35,90 +16,6 @@
     <input type="checkbox" id="autostart" disabled> Start with Windows
   </label>
 <script src="refresh.js"></script>
-<script>
-  const { invoke } = window.__TAURI__.core;
-  const list = document.getElementById('list');
-  const status = document.getElementById('status');
-  const actions = createActionMessages();
-  let eventMessage = '';
-  let discoveryMessage = '';
-  let startupMessage = '';
-  function updateStatus() {
-    status.textContent = [actions.message(), startupMessage, discoveryMessage, eventMessage].filter(Boolean).join(" | ");
-  }
-  function render(devices) {
-    list.replaceChildren();
-    discoveryMessage = devices.length ? '' : 'No paired Bluetooth audio devices found. Check that Bluetooth is on and the phone is paired.';
-    for (const d of devices) {
-      const row = document.createElement('div');
-      row.className = 'row';
-      row.innerHTML = '<span class="dot ' + (d.connected ? 'on' : '') +
-                      '"></span><span class="name"></span><button></button>';
-      row.querySelector('.name').textContent = d.name;
-      const btn = row.querySelector('button');
-      btn.textContent = actions.isBusy(d.id) ? 'Working...' : d.connected ? 'Disconnect' : 'Connect';
-      btn.className = d.connected ? 'off' : '';
-      btn.disabled = actions.isBusy(d.id);
-      btn.onclick = async () => {
-        if (actions.isBusy(d.id)) return;
-        actions.begin(d.id, d.name + (d.connected ? ": Disconnecting..." : ": Connecting..."));
-        btn.disabled = true;
-        let failure = '';
-        updateStatus();
-        try {
-          await invoke(d.connected ? 'disconnect_device' : 'connect_device', { id: d.id });
-
-        } catch (e) { failure = d.name + ": " + String(e); }
-        finally {
-          actions.finish(d.id, failure);
-          updateStatus();
-          refresh();
-        }
-      };
-      list.appendChild(row);
-    }
-    updateStatus();
-  }
-  const refresh = createRefreshQueue(async () => {
-    try {
-      render(await invoke('list_devices'));
-    } catch (e) {
-      list.replaceChildren();
-      discoveryMessage = String(e);
-      updateStatus();
-    }
-  });
-  const requestRefresh = () => { refresh(); };
-  async function initialize() {
-    for (const event of ['connection-changed', 'devices-changed']) {
-      try { await window.__TAURI__.event.listen(event, requestRefresh); }
-      catch (e) { eventMessage = String(e); updateStatus(); }
-    }
-    refresh();
-  }
-  const autostart = document.getElementById('autostart');
-  const startup = createStartupController(
-    () => invoke('plugin:autostart|is_enabled'),
-    value => invoke(value ? 'plugin:autostart|enable' : 'plugin:autostart|disable'),
-    state => {
-      autostart.checked = state.checked;
-      autostart.disabled = state.disabled;
-      startupMessage = state.message;
-      updateStatus();
-    }
-  );
-  autostart.onchange = () => startup.set(autostart.checked);
-  document.getElementById('refresh').onclick = () => {
-    actions.clearErrors();
-    updateStatus();
-    refresh();
-    startup.refresh();
-  };
-  window.addEventListener('focus', () => { refresh(); startup.refresh(); });
-  // Fallback refresh also retries a failed or aborted Windows device watcher.
-  setInterval(() => { if (!document.hidden) refresh(); }, 10000);
-  startup.refresh();
-  initialize();
-</script>
+<script src="app.js"></script>
 </body>
 </html>
