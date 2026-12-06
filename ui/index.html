@@ -65,6 +65,7 @@
       }
     } catch (e) { status.textContent = String(e); }
   }
+  window.__TAURI__.event.listen('connection-changed', refresh).catch(e => { status.textContent = String(e); });
   document.getElementById('refresh').onclick = refresh;
   refresh();
 
