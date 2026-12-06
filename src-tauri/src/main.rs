@@ -635,6 +635,33 @@ fn show_main(app: &AppHandle) {
     }
 }
 
+// The UI can request a bounded height for its settings disclosure, but
+// cannot change the window's width or request arbitrary window operations.
+#[tauri::command]
+fn resize_for_settings(window: tauri::WebviewWindow, height: u32) -> Result<u32, String> {
+    let scale = window.scale_factor().map_err(err)?;
+    let inner = window.inner_size().map_err(err)?;
+    if window.is_maximized().map_err(err)? || window.is_fullscreen().map_err(err)? {
+        return Ok((f64::from(inner.height) / scale).round() as u32);
+    }
+    let outer = window.outer_size().map_err(err)?;
+    let mut maximum = (700.0 * scale).round() as u32;
+    if let Some(monitor) = window.current_monitor().map_err(err)? {
+        let decoration = outer.height.saturating_sub(inner.height);
+        maximum = maximum.min(monitor.work_area().size.height.saturating_sub(decoration));
+    }
+    let minimum = (300.0 * scale).round() as u32;
+    let target = ((f64::from(height.clamp(300, 700)) * scale).ceil() as u32)
+        .min(maximum)
+        .max(minimum);
+    if target != inner.height {
+        window
+            .set_size(tauri::PhysicalSize::new(inner.width, target))
+            .map_err(err)?;
+    }
+    Ok((f64::from(target) / scale).round() as u32)
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -649,7 +676,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             list_devices,
             connect_device,
-            disconnect_device
+            disconnect_device,
+            resize_for_settings
         ])
         .setup(|app| {
             ensure_watcher(app.handle());

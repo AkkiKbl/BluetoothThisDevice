@@ -2,20 +2,68 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bluetooth This Device</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>Bluetooth This Device</h1>
-  <p class="hint">Pair your Android phone with Windows first (Settings, Bluetooth).
-     Then connect it here and play audio on the phone. It will come out of this PC.</p>
-  <div id="list"></div>
-  <div id="status" role="status" aria-live="polite"></div>
-  <button id="refresh">Refresh</button>
-  <label class="startup">
-    <input type="checkbox" id="autostart" disabled> Start with Windows
-  </label>
-<script src="refresh.js"></script>
-<script src="app.js"></script>
+  <main class="shell">
+    <header class="hero">
+      <img class="app-icon" src="app-icon.png" width="44" height="44" alt="">
+      <div class="hero-text">
+        <h1>Bluetooth audio</h1>
+        <div class="summary" role="status"><span id="summary-dot" class="dot"></span><span id="summary-text">Finding devices…</span></div>
+      </div>
+    </header>
+    <section aria-labelledby="devices-heading">
+      <div class="section-heading">
+        <h2 id="devices-heading">Paired devices</h2>
+        <button id="refresh" class="icon-button" type="button" title="Refresh devices" aria-label="Refresh devices">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5 9a8 8 0 0 1 14-3l1 6M4 12l1 6a8 8 0 0 0 14-3"/></svg>
+        </button>
+      </div>
+      <div id="list" aria-busy="true">
+        <div class="empty-state"><span class="spinner"></span><span>Finding paired devices…</span></div>
+      </div>
+      <p id="hint" class="hint">Connect a paired phone to play its audio through this PC.</p>
+      <div id="status" role="status" aria-live="polite" hidden></div>
+    </section>
+    <footer class="footer">
+      <div class="footer-row">
+        <button id="settings-toggle" class="settings-button" aria-expanded="false" aria-controls="settings-panel" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m10 2-1 3-3 1-3-1-2 4 3 2v2l-3 2 2 4 3-1 3 1 1 3h4l1-3 3-1 3 1 2-4-3-2v-2l3-2-2-4-3 1-3-1-1-3z"/></svg>
+          <span>Settings</span>
+          <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="appearance">
+          <button id="appearance-toggle" class="icon-button" type="button" title="Appearance: System" aria-label="Appearance: System" aria-expanded="false" aria-controls="appearance-menu">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path id="appearance-icon" d="M3 4h18v13H3zM8 21h8m-4-4v4"/></svg>
+          </button>
+          <div id="appearance-menu" class="appearance-menu" role="group" aria-label="Appearance" hidden>
+            <button type="button" data-appearance="system" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v13H3zM8 21h8m-4-4v4"/></svg><span>System</span><span class="selected-mark" aria-hidden="true">✓</span></button>
+            <button type="button" data-appearance="light" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg><span>Light</span><span class="selected-mark" aria-hidden="true">✓</span></button>
+            <button type="button" data-appearance="dark" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg><span>Dark</span><span class="selected-mark" aria-hidden="true">✓</span></button>
+          </div>
+        </div>
+      </div>
+      <div id="settings-panel" class="settings-panel" hidden>
+        <label class="startup" for="autostart">
+          <span><span class="setting-name">Start with Windows</span><span class="setting-hint">Run in the system tray</span></span>
+          <input type="checkbox" id="autostart" role="switch" disabled>
+        </label>
+      </div>
+    </footer>
+  </main>
+  <template id="device-template">
+    <div class="row device">
+      <div class="phone-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M10 5h4M11 19h2"/></svg></div>
+      <div class="device-info"><div class="name"></div><div class="device-state"><span class="dot"></span><span class="state-text"></span></div></div>
+      <button class="connect" type="button"></button>
+    </div>
+  </template>
+  <script src="refresh.js"></script>
+  <script src="appearance.js"></script>
+  <script src="settings-size.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
