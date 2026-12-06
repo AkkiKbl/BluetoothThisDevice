@@ -9,10 +9,11 @@ const hint = document.getElementById('hint');
 let eventMessage = '';
 let discoveryMessage = '';
 let startupMessage = '';
+let reconnectMessage = '';
 let devices = [];
 
 function updateStatus() {
-  const message = [actions.message(), startupMessage, discoveryMessage, eventMessage].filter(Boolean).join(' | ');
+  const message = [actions.message(), startupMessage, reconnectMessage, discoveryMessage, eventMessage].filter(Boolean).join(' | ');
   status.textContent = message;
   status.hidden = !message;
 }
@@ -27,7 +28,8 @@ function render(nextDevices) {
   devices = nextDevices;
   const connected = devices.filter(d => d.connected).length;
   summaryDot.classList.toggle('on', connected > 0);
-  summaryText.textContent = connected ? connected + (connected === 1 ? ' device connected' : ' devices connected') : devices.length ? 'Ready to connect' : 'No paired devices';
+  const connecting = devices.some(d => d.connecting);
+  summaryText.textContent = connected ? connected + (connected === 1 ? ' device connected' : ' devices connected') : connecting ? 'Connecting...' : devices.length ? 'Ready to connect' : 'No paired devices';
   hint.textContent = connected ? 'Play audio on your phone to listen through this PC.' : 'Connect a paired phone to play its audio through this PC.';
   list.replaceChildren();
   discoveryMessage = '';
@@ -41,20 +43,21 @@ function render(nextDevices) {
     name.textContent = d.name;
     name.title = d.name;
     const busy = actions.isBusy(d.id);
+    const cancel = d.connecting && !busy;
     row.querySelector('.dot').classList.toggle('on', d.connected);
-    row.querySelector('.state-text').textContent = busy ? 'Please wait...' : d.connected ? 'Connected (audio)' : 'Not connected';
+    row.querySelector('.state-text').textContent = busy ? 'Please wait...' : cancel ? 'Connecting...' : d.connected ? 'Connected (audio)' : 'Not connected';
     const btn = row.querySelector('button');
-    btn.textContent = busy ? (d.connected ? 'Disconnecting...' : 'Connecting...') : d.connected ? 'Disconnect' : 'Connect';
+    btn.textContent = busy ? (d.connected ? 'Disconnecting...' : 'Connecting...') : cancel ? 'Cancel' : d.connected ? 'Disconnect' : 'Connect';
     btn.disabled = busy;
     btn.dataset.deviceId = d.id;
-    btn.setAttribute('aria-label', (d.connected ? 'Disconnect ' : 'Connect ') + d.name);
+    btn.setAttribute('aria-label', (cancel ? 'Cancel connection to ' : d.connected ? 'Disconnect ' : 'Connect ') + d.name);
     btn.onclick = async () => {
       if (actions.isBusy(d.id)) return;
-      actions.begin(d.id, d.name + (d.connected ? ': Disconnecting...' : ': Connecting...'));
+      actions.begin(d.id, d.name + (cancel ? ': Cancelling...' : d.connected ? ': Disconnecting...' : ': Connecting...'));
       render(devices);
       let failure = '';
       try {
-        await invoke(d.connected ? 'disconnect_device' : 'connect_device', { id: d.id });
+        await invoke(d.connected || cancel ? 'disconnect_device' : 'connect_device', { id: d.id });
       } catch (e) { failure = d.name + ': ' + String(e); }
       finally {
         actions.finish(d.id, failure);
@@ -109,11 +112,25 @@ const startup = createStartupController(
   }
 );
 autostart.onchange = () => startup.set(autostart.checked);
+const autoReconnect = document.getElementById('auto-reconnect');
+const reconnect = createStartupController(
+  () => invoke('get_auto_reconnect'),
+  enabled => invoke('set_auto_reconnect', { enabled }),
+  state => {
+    autoReconnect.checked = state.checked;
+    autoReconnect.disabled = state.disabled;
+    reconnectMessage = state.message;
+    updateStatus();
+  }
+);
+autoReconnect.onchange = () => reconnect.set(autoReconnect.checked);
+
 refreshButton.onclick = () => {
   actions.clearErrors();
   updateStatus();
   refresh();
   startup.refresh();
+  reconnect.refresh();
 };
 
 const settingsToggle = document.getElementById('settings-toggle');
@@ -136,7 +153,7 @@ settingsToggle.onclick = async () => {
     document.body.classList.remove('fitting-settings');
     settingsToggle.disabled = false;
   }
-  if (open) startup.refresh();
+  if (open) { startup.refresh(); reconnect.refresh(); }
 };
 
 const appearanceToggle = document.getElementById('appearance-toggle');
@@ -185,7 +202,8 @@ document.addEventListener('keydown', event => {
 appearanceMenu.addEventListener('focusout', event => {
   if (event.relatedTarget && !appearanceMenu.contains(event.relatedTarget) && event.relatedTarget !== appearanceToggle) closeAppearance();
 });
-window.addEventListener('focus', () => { refresh(); startup.refresh(); });
+window.addEventListener('focus', () => { refresh(); startup.refresh(); reconnect.refresh(); });
 setInterval(() => { if (!document.hidden) refresh(); }, 10000);
 startup.refresh();
+reconnect.refresh();
 initialize();

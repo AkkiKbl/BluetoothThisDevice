@@ -86,14 +86,16 @@ h2 { font-size: 12.5px; font-weight: 600; margin: 0; }
 .setting-name, .setting-hint { display: block; }
 .setting-name { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
 .setting-hint { font-size: 11px; color: var(--muted); }
-#autostart { appearance: none; flex-shrink: 0; width: 36px; height: 20px; margin: 0; border: 1px solid var(--muted); border-radius: 12px; background: transparent; position: relative; cursor: pointer; }
-#autostart::before { content: ""; position: absolute; width: 12px; height: 12px; left: 3px; top: 3px; border-radius: 50%; background: var(--muted); }
-#autostart:checked { background: var(--accent); border-color: var(--accent); }
-#autostart:checked::before { left: 19px; background: var(--on-accent); }
-#autostart:disabled { opacity: .5; cursor: default; }
+:is(#autostart, #auto-reconnect) { appearance: none; flex-shrink: 0; width: 36px; height: 20px; margin: 0; border: 1px solid var(--muted); border-radius: 12px; background: transparent; position: relative; cursor: pointer; }
+:is(#autostart, #auto-reconnect)::before { content: ""; position: absolute; width: 12px; height: 12px; left: 3px; top: 3px; border-radius: 50%; background: var(--muted); }
+:is(#autostart, #auto-reconnect):checked { background: var(--accent); border-color: var(--accent); }
+:is(#autostart, #auto-reconnect):checked::before { left: 19px; background: var(--on-accent); }
+:is(#autostart, #auto-reconnect):disabled { opacity: .5; cursor: default; }
 .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
 #refresh[aria-busy="true"] svg { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner, #refresh[aria-busy="true"] svg { animation: none; } }
 @media (max-width: 340px) { .shell { padding: 14px 12px; } .device { gap: 7px; padding: 9px; } .connect { min-width: 68px; padding: 8px; } }
 body.fitting-settings { overflow-y: hidden; }
+.startup + .startup { margin-top: 11px; padding-top: 11px; border-top: 1px solid var(--border); }
+.startup > span { min-width: 0; }

@@ -10,6 +10,8 @@ use std::{
 };
 
 use serde::Serialize;
+mod reconnect;
+use reconnect::{get_auto_reconnect, set_auto_reconnect, ReconnectState};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -124,6 +126,7 @@ struct Device {
     id: String,
     name: String,
     connected: bool,
+    connecting: bool,
 }
 
 fn err<E: std::fmt::Display>(e: E) -> String {
@@ -162,6 +165,7 @@ fn list_blocking(app: &AppHandle) -> Result<Vec<Device>, String> {
         out.push(Device {
             name: d.Name().map_err(err)?.to_string(),
             connected: map.get(&id).is_some_and(opened),
+            connecting: matches!(map.get(&id), Some(Entry::Pending(_))),
             id,
         });
     }
@@ -208,10 +212,20 @@ fn reserve(map: &mut HashMap<String, Entry>, id: &str) -> Result<Option<Reservat
 
 fn connect_blocking(app: &AppHandle, id: String) -> Result<(), String> {
     let conns = app.state::<Connections>();
-    let reservation = conns.reserve(&id)?;
-    let Some((cancelled, previous)) = reservation else {
-        return Ok(());
+    let reconnect = app.state::<ReconnectState>();
+    let result = match reconnect.manual_reserve(&conns, &id)? {
+        Some(reservation) => connect_reserved(app, id.clone(), reservation),
+        None => Ok(()),
     };
+    if result.is_ok() {
+        reconnect.remember_success(&conns, &id);
+    }
+    result
+}
+
+fn connect_reserved(app: &AppHandle, id: String, reservation: Reservation) -> Result<(), String> {
+    let conns = app.state::<Connections>();
+    let (cancelled, previous) = reservation;
     if let Some(Entry::Live(mut previous)) = previous {
         if let Err(error) = previous.close() {
             if previous.conn.State().ok() != Some(AudioPlaybackConnectionState::Closed) {
@@ -366,17 +380,9 @@ fn cleanup_closed(
 
 fn disconnect_blocking(app: &AppHandle, id: &str) -> Result<(), String> {
     let conns = app.state::<Connections>();
-    let live = {
-        let mut map = conns.0.lock().map_err(err)?;
-        match map.get(id) {
-            Some(Entry::Pending(cancelled)) => {
-                cancelled.store(true, Ordering::Release);
-                return Err("Connection cancellation requested; cleanup is in progress.".into());
-            }
-            Some(Entry::Closing) => return Err("Disconnection is already in progress.".into()),
-            _ => take_for_close(&mut map, id),
-        }
-    };
+    let live = app
+        .state::<ReconnectState>()
+        .manual_disconnect(id, &conns)?;
     let result = match live {
         Some(live) => finish_close(&conns, id, live, false),
         None => Ok(()),
@@ -677,9 +683,13 @@ fn main() {
             list_devices,
             connect_device,
             disconnect_device,
+            get_auto_reconnect,
+            set_auto_reconnect,
             resize_for_settings
         ])
         .setup(|app| {
+            let path = app.path().app_config_dir()?.join("reconnect.json");
+            app.manage(ReconnectState::new(path));
             ensure_watcher(app.handle());
             let open = MenuItem::with_id(app, "open", "Open devices", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
@@ -710,6 +720,7 @@ fn main() {
                     }
                 })
                 .build(app)?;
+            app.state::<ReconnectState>().start(app.handle().clone())?;
             Ok(())
         })
         // Closing the window hides it to the tray instead of quitting.
@@ -736,6 +747,7 @@ fn main() {
                                 .unwrap_or_else(|poison| poison.into_inner())
                                 .take();
                             drop(watcher);
+                            app.state::<ReconnectState>().join();
                             app.state::<Connections>().shutdown();
                             app.exit(0);
                         });

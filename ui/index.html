@@ -12,7 +12,7 @@
       <img class="app-icon" src="app-icon.png" width="44" height="44" alt="">
       <div class="hero-text">
         <h1>Bluetooth audio</h1>
-        <div class="summary" role="status"><span id="summary-dot" class="dot"></span><span id="summary-text">Finding devices…</span></div>
+        <div class="summary" role="status"><span id="summary-dot" class="dot"></span><span id="summary-text">Finding devices...</span></div>
       </div>
     </header>
     <section aria-labelledby="devices-heading">
@@ -23,7 +23,7 @@
         </button>
       </div>
       <div id="list" aria-busy="true">
-        <div class="empty-state"><span class="spinner"></span><span>Finding paired devices…</span></div>
+        <div class="empty-state"><span class="spinner"></span><span>Finding paired devices...</span></div>
       </div>
       <p id="hint" class="hint">Connect a paired phone to play its audio through this PC.</p>
       <div id="status" role="status" aria-live="polite" hidden></div>
@@ -40,9 +40,9 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path id="appearance-icon" d="M3 4h18v13H3zM8 21h8m-4-4v4"/></svg>
           </button>
           <div id="appearance-menu" class="appearance-menu" role="group" aria-label="Appearance" hidden>
-            <button type="button" data-appearance="system" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v13H3zM8 21h8m-4-4v4"/></svg><span>System</span><span class="selected-mark" aria-hidden="true">✓</span></button>
-            <button type="button" data-appearance="light" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg><span>Light</span><span class="selected-mark" aria-hidden="true">✓</span></button>
-            <button type="button" data-appearance="dark" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg><span>Dark</span><span class="selected-mark" aria-hidden="true">✓</span></button>
+            <button type="button" data-appearance="system" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v13H3zM8 21h8m-4-4v4"/></svg><span>System</span><span class="selected-mark" aria-hidden="true">&#10003;</span></button>
+            <button type="button" data-appearance="light" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg><span>Light</span><span class="selected-mark" aria-hidden="true">&#10003;</span></button>
+            <button type="button" data-appearance="dark" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg><span>Dark</span><span class="selected-mark" aria-hidden="true">&#10003;</span></button>
           </div>
         </div>
       </div>
@@ -50,6 +50,10 @@
         <label class="startup" for="autostart">
           <span><span class="setting-name">Start with Windows</span><span class="setting-hint">Run in the system tray</span></span>
           <input type="checkbox" id="autostart" role="switch" disabled>
+        </label>
+        <label class="startup" for="auto-reconnect">
+          <span><span class="setting-name">Auto reconnect to last connected device</span><span class="setting-hint">Reconnect when the device is available</span></span>
+          <input type="checkbox" id="auto-reconnect" role="switch" checked disabled>
         </label>
       </div>
     </footer>
