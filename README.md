@@ -58,7 +58,7 @@ cargo install tauri-cli --version "^2" --locked
 
 cd src-tauri
 cargo tauri dev      # run in development
-cargo tauri build    # produce the installer
+cargo tauri build --no-sign # produce an unsigned contributor installer
 ```
 
 Rust (MSVC toolchain) and Visual Studio Build Tools are required.
@@ -81,6 +81,8 @@ bluetoothThisDevice/
 - Windows only (relies on the WinRT audio playback connection API).
 - Audio direction is phone to PC only; the PC does not send audio to the phone.
 - Connections are not restored automatically after the app restarts.
+
+Contributor and CI builds use `cargo tauri build --no-sign` so the original signing certificate is not required. Official release builds can continue using `cargo tauri build` with the configured certificate and its private key. Unsigned installers may trigger Windows security warnings.
 
 ## License
 

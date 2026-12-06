@@ -61,7 +61,11 @@ fn connect_blocking(app: &AppHandle, id: String) -> Result<(), String> {
             "Phone refused the connection ({status:?}). Is it paired and in range?"
         ));
     }
-    app.state::<Connections>().0.lock().unwrap().insert(id, conn);
+    app.state::<Connections>()
+        .0
+        .lock()
+        .unwrap()
+        .insert(id, conn);
     Ok(())
 }
 
