@@ -3,9 +3,7 @@
   "identifier": "default",
   "windows": ["main"],
   "permissions": [
-    "core:default",
-    "autostart:allow-enable",
-    "autostart:allow-disable",
-    "autostart:allow-is-enabled"
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
   ]
 }

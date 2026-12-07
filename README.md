@@ -58,8 +58,13 @@ cargo install tauri-cli --version "^2" --locked
 
 cd src-tauri
 cargo tauri dev      # run in development
-cargo tauri build    # produce the installer
+cargo tauri build --no-sign # produce an unsigned contributor installer
 ```
+
+The installed release supports **Start with Windows**. Debug builds cannot modify
+startup registration, so development executables never replace the installed
+app's login entry. Existing per-user startup paths are repaired on installation
+and launch without overriding Windows Startup Apps approval.
 
 Rust (MSVC toolchain) and Visual Studio Build Tools are required.
 To regenerate icons from `icon.png`: `cargo tauri icon ..\icon.png`.
@@ -81,6 +86,8 @@ bluetoothThisDevice/
 - Windows only (relies on the WinRT audio playback connection API).
 - Audio direction is phone to PC only; the PC does not send audio to the phone.
 - Connections are not restored automatically after the app restarts.
+
+Contributor and CI builds use `cargo tauri build --no-sign` so the original signing certificate is not required. Official release builds can continue using `cargo tauri build` with the configured certificate and its private key. Unsigned installers may trigger Windows security warnings.
 
 ## License
 
