@@ -72,9 +72,6 @@ function render(nextDevices) {
 }
 
 const refresh = createRefreshQueue(async () => {
-  refreshButton.disabled = true;
-  refreshButton.setAttribute('aria-busy', 'true');
-  list.setAttribute('aria-busy', 'true');
   try {
     render(await invoke('list_devices'));
   } catch (e) {
@@ -85,12 +82,27 @@ const refresh = createRefreshQueue(async () => {
     emptyState('Unable to find Bluetooth audio devices.');
     discoveryMessage = String(e);
     updateStatus();
-  } finally {
+  }
+});
+let visibleRefresh = null;
+function refreshWithAnimation() {
+  if (visibleRefresh) return visibleRefresh;
+  refreshButton.disabled = true;
+  refreshButton.setAttribute('aria-busy', 'true');
+  list.setAttribute('aria-busy', 'true');
+  const minimum = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650;
+  visibleRefresh = Promise.all([
+    refresh(),
+    new Promise(resolve => setTimeout(resolve, minimum))
+  ]).finally(() => {
     refreshButton.disabled = false;
     refreshButton.setAttribute('aria-busy', 'false');
     list.setAttribute('aria-busy', 'false');
-  }
-});
+    visibleRefresh = null;
+  });
+  return visibleRefresh;
+}
+
 const requestRefresh = () => { refresh(); };
 async function initialize() {
   for (const event of ['connection-changed', 'devices-changed']) {
@@ -128,7 +140,7 @@ autoReconnect.onchange = () => reconnect.set(autoReconnect.checked);
 refreshButton.onclick = () => {
   actions.clearErrors();
   updateStatus();
-  refresh();
+  refreshWithAnimation();
   startup.refresh();
   reconnect.refresh();
 };
@@ -137,19 +149,48 @@ const settingsToggle = document.getElementById('settings-toggle');
 const settingsPanel = document.getElementById('settings-panel');
 const fitSettings = createSettingsSizer(height => invoke('resize_for_settings', { height }));
 const shell = document.querySelector('.shell');
+async function animateSettings(open) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const height = settingsPanel.getBoundingClientRect().height;
+  const frames = [
+    { height: '0px', opacity: 0, marginTop: '0px', paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px', borderBottomWidth: '0px' },
+    { height: height + 'px', opacity: 1, marginTop: '8px', paddingTop: '11px', paddingBottom: '11px', borderTopWidth: '1px', borderBottomWidth: '1px' }
+  ];
+  settingsPanel.classList.add('animating');
+  try {
+    await settingsPanel.animate(open ? frames : frames.reverse(), { duration: 220, easing: 'cubic-bezier(.2,.75,.25,1)' }).finished;
+  } finally {
+    settingsPanel.classList.remove('animating');
+  }
+}
 settingsToggle.onclick = async () => {
   if (settingsToggle.disabled) return;
   settingsToggle.disabled = true;
   const currentHeight = window.innerHeight;
-  settingsPanel.hidden = !settingsPanel.hidden;
-  const open = !settingsPanel.hidden;
+  const open = settingsPanel.hidden;
   settingsToggle.setAttribute('aria-expanded', String(open));
   document.body.classList.add('fitting-settings');
+  settingsPanel.inert = true;
   try {
-    await fitSettings(open, currentHeight, shell.getBoundingClientRect().height);
+    if (open) {
+      settingsPanel.classList.add('measuring');
+      settingsPanel.hidden = false;
+      try {
+        await fitSettings(true, currentHeight, shell.getBoundingClientRect().height);
+      } finally {
+        settingsPanel.classList.remove('measuring');
+      }
+      await animateSettings(true);
+    } else {
+      await animateSettings(false);
+      settingsPanel.hidden = true;
+      await fitSettings(false, currentHeight, shell.getBoundingClientRect().height);
+    }
   } catch (error) {
     console.warn('Could not resize settings:', error);
+    settingsPanel.hidden = !open;
   } finally {
+    settingsPanel.inert = !open;
     document.body.classList.remove('fitting-settings');
     settingsToggle.disabled = false;
   }

@@ -99,3 +99,15 @@ h2 { font-size: 12.5px; font-weight: 600; margin: 0; }
 body.fitting-settings { overflow-y: hidden; }
 .startup + .startup { margin-top: 11px; padding-top: 11px; border-top: 1px solid var(--border); }
 .startup > span { min-width: 0; }
+/* Keep motion continuous, including when enumeration finishes in one frame. */
+#refresh[aria-busy="true"] svg { animation: spin .65s linear infinite; transform-origin: center; }
+.settings-button .chevron { transition: transform 220ms cubic-bezier(.2,.75,.25,1); }
+.settings-panel.measuring { visibility: hidden; }
+.settings-panel.animating { overflow: hidden; }
+:is(#autostart, #auto-reconnect) { transition: background-color 180ms ease, border-color 180ms ease, opacity 150ms ease; }
+:is(#autostart, #auto-reconnect)::before { left: 3px; transition: transform 180ms cubic-bezier(.2,.75,.25,1), background-color 180ms ease; transform: translateX(0); }
+:is(#autostart, #auto-reconnect):checked::before { left: 3px; transform: translateX(16px); }
+@media (prefers-reduced-motion: reduce) {
+  #refresh[aria-busy="true"] svg { animation: none; }
+  .settings-button .chevron, :is(#autostart, #auto-reconnect), :is(#autostart, #auto-reconnect)::before { transition: none; }
+}

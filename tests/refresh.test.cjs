@@ -66,3 +66,22 @@ test('startup read failure recovers on refresh and failed write re-reads state',
   assert.equal(state.checked, false);
   assert.match(state.message, /write failed/);
 });
+
+test('switch renders requested state immediately and reconciles after a failed write', async () => {
+  const { createStartupController } = require('../ui/refresh.js');
+  let state, release;
+  const controller = createStartupController(
+    async () => false,
+    () => new Promise((_, reject) => { release = () => reject(Error('write failed')); }),
+    next => { state = next; }
+  );
+  await controller.refresh();
+  const pending = controller.set(true);
+  assert.equal(state.checked, true);
+  assert.equal(state.disabled, true);
+  await Promise.resolve();
+  release();
+  await pending;
+  assert.equal(state.checked, false);
+  assert.equal(state.disabled, false);
+});

@@ -37,7 +37,7 @@ function createStartupController(read, write, render) {
   let checked = false;
   function run(change) {
     if (active) return active;
-    render({ checked, disabled: true, message: '' });
+    render({ checked: change === undefined ? checked : change, disabled: true, message: '' });
     active = Promise.resolve().then(async () => {
       let failure = '';
       if (change !== undefined) {
