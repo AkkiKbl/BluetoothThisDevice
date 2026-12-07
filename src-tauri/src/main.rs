@@ -12,6 +12,7 @@ use std::{
 use serde::Serialize;
 mod audio_recovery;
 mod reconnect;
+mod startup;
 use reconnect::{get_auto_reconnect, set_auto_reconnect, ReconnectState};
 use tauri::{
     menu::{Menu, MenuItem},
@@ -674,10 +675,6 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             show_main(app)
         }))
-        .plugin(tauri_plugin_autostart::init(
-            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            None,
-        ))
         .manage(Connections::default())
         .manage(DiscoveryState::default())
         .invoke_handler(tauri::generate_handler![
@@ -686,9 +683,14 @@ fn main() {
             disconnect_device,
             get_auto_reconnect,
             set_auto_reconnect,
+            startup::get_startup,
+            startup::set_startup,
             resize_for_settings
         ])
         .setup(|app| {
+            if let Err(error) = startup::repair_on_launch() {
+                eprintln!("Could not repair startup registration: {error}");
+            }
             let path = app.path().app_config_dir()?.join("reconnect.json");
             app.manage(ReconnectState::new(path));
             ensure_watcher(app.handle());

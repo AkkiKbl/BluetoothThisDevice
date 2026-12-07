@@ -113,12 +113,19 @@ async function initialize() {
 }
 
 const autostart = document.getElementById('autostart');
+let startupWritable = false;
+const startupHint = document.querySelector('label[for=autostart] .setting-hint');
 const startup = createStartupController(
-  () => invoke('plugin:autostart|is_enabled'),
-  value => invoke(value ? 'plugin:autostart|enable' : 'plugin:autostart|disable'),
+  async () => {
+    const result = await invoke('get_startup');
+    startupWritable = result.writable;
+    startupHint.textContent = result.writable ? 'Run in the system tray' : 'Manage startup from the installed app or Windows';
+    return result.enabled;
+  },
+  enabled => invoke('set_startup', { enabled }),
   state => {
     autostart.checked = state.checked;
-    autostart.disabled = state.disabled;
+    autostart.disabled = state.disabled || !startupWritable;
     startupMessage = state.message;
     updateStatus();
   }

@@ -1,4 +1,4 @@
-﻿const test = require('node:test');
+const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -26,7 +26,7 @@ test('HTML only loads local external scripts and styles', () => {
     assert.ok(fs.existsSync(path.join(__dirname, '..', 'ui', match[1])));
   }
 });
-test('frontend capabilities are limited to events and startup settings', () => {
+test('frontend plugin capabilities are limited to events', () => {
   assert.deepEqual(capabilities.windows, ['main']);
-  assert.deepEqual([...capabilities.permissions].sort(), ['core:event:allow-listen','core:event:allow-unlisten','autostart:allow-enable','autostart:allow-disable','autostart:allow-is-enabled'].sort());
+  assert.deepEqual([...capabilities.permissions].sort(), ['core:event:allow-listen','core:event:allow-unlisten'].sort());
 });

@@ -61,6 +61,11 @@ cargo tauri dev      # run in development
 cargo tauri build --no-sign # produce an unsigned contributor installer
 ```
 
+The installed release supports **Start with Windows**. Debug builds cannot modify
+startup registration, so development executables never replace the installed
+app's login entry. Existing per-user startup paths are repaired on installation
+and launch without overriding Windows Startup Apps approval.
+
 Rust (MSVC toolchain) and Visual Studio Build Tools are required.
 To regenerate icons from `icon.png`: `cargo tauri icon ..\icon.png`.
 

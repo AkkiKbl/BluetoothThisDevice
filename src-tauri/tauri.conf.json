@@ -28,6 +28,7 @@
     "targets": ["nsis"],
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"],
     "windows": {
+      "nsis": { "installerHooks": "installer-hooks.nsh" },
       "certificateThumbprint": "BB6691CE3F5CF2DF5587BE1A32B68FFE1DA759A2",
       "digestAlgorithm": "sha256",
       "timestampUrl": "http://timestamp.digicert.com"
