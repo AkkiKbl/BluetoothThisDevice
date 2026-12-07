@@ -10,6 +10,7 @@ use std::{
 };
 
 use serde::Serialize;
+mod audio_recovery;
 mod reconnect;
 use reconnect::{get_auto_reconnect, set_auto_reconnect, ReconnectState};
 use tauri::{

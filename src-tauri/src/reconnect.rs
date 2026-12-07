@@ -275,7 +275,10 @@ fn run(app: AppHandle) {
                 if let Ok(Some(reservation)) = state.reserve_auto(&conns, &id) {
                     let token = reservation.0.clone();
                     let _ = app.emit("connection-changed", ());
-                    let result = connect_reserved(&app, id, reservation);
+                    let result = connect_reserved(&app, id.clone(), reservation);
+                    if result.is_ok() {
+                        audio_recovery::recover_after_reconnect(&app, &id, &token);
+                    }
                     state.finish_auto(&token);
                     if result.is_ok() {
                         failures = 0;
