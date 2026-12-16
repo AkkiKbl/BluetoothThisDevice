@@ -26,6 +26,9 @@ The UI is a plain HTML/JS page in `ui/` that calls three Tauri commands:
 - Lives in the system tray; closing the window hides it instead of quitting.
 - Left-click the tray icon (or tray menu > Open devices) to see paired devices.
 - One-click Connect / Disconnect with a live connection indicator.
+- Auto-reconnects when the phone drops or goes out of range.
+- **Clipboard sync (text):** copy on the PC and it appears on the phone, and the other way
+  with the Android companion app in `android/` (see below).
 - Tiny footprint, no Node build step.
 
 ## Requirements
@@ -68,13 +71,41 @@ To regenerate icons from `icon.png`: `cargo tauri icon ..\icon.png`.
 
 ```
 bluetoothThisDevice/
-  icon.png              source icon
-  ui/index.html         device list window
-  src-tauri/
-    src/main.rs         tray, window, WinRT audio connection
-    tauri.conf.json     app and bundle config
-    capabilities/       Tauri permissions
+  icon.png                source icon
+  ui/                     window UI (no build step)
+    index.html            markup
+    css/styles.css        theme and components
+    js/                   api.js (backend calls), devices.js, settings.js, toast.js, main.js
+  src-tauri/              Windows app (Rust)
+    src/main.rs           startup only
+    src/state.rs          shared state
+    src/config.rs         saved settings
+    src/audio.rs          Bluetooth audio (A2DP sink) + auto-reconnect
+    src/link.rs           Bluetooth data link (RFCOMM server)
+    src/wire.rs           message framing (unit tested)
+    src/clipboard.rs      two-way clipboard sync
+    src/commands.rs       commands the UI calls
+    src/tray.rs           tray icon and window behaviour
+  android/                ClipLink companion app (Kotlin, open in Android Studio)
 ```
+
+## Clipboard sync
+
+Bluetooth has no clipboard profile, so the PC app runs a small data link (a Bluetooth serial
+port) next to the audio connection, and the Android app **ClipLink** talks to it.
+
+1. Pair the phone with the PC (Windows Settings > Bluetooth & devices).
+2. Windows app: turn on **Sync clipboard with phone**.
+3. Open `android/` in Android Studio, run it on the phone, choose your PC, and tap **Connect**.
+4. Text copied on the PC now lands in the phone clipboard.
+5. Phone to PC: Android blocks background clipboard reads, so send with the app's
+   **Send clipboard to PC** button, the **Send to PC** Quick Settings tile (add it from the
+   tile editor), or **Share > ClipLink**.
+
+Sync is off by default, text only (up to 64 KB), and skips items that password managers
+mark as excluded from clipboard monitoring.
+
+Run the PC unit tests with `cargo test` in `src-tauri`.
 
 ## Limitations
 
