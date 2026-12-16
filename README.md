@@ -51,7 +51,7 @@ If connecting fails, make sure the phone's Bluetooth settings for the PC have
 ## Install
 
 Run the installer from `src-tauri/target/release/bundle/nsis/`
-(`Bluetooth This Device_0.1.0_x64-setup.exe`).
+(`Bluetooth This Device_0.2.0_x64-setup.exe`).
 
 ## Build from source
 
