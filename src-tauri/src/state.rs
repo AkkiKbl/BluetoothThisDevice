@@ -31,6 +31,14 @@ pub struct AppState {
     pub clip_sync: AtomicBool,
     /// Last text synced in either direction; stops the two clipboards echoing each other.
     pub last_clip: Mutex<String>,
+
+    // ----- discovery -----
+    /// Watches for paired devices appearing or disappearing; rebuilt if it fails.
+    pub watcher: Mutex<Option<crate::discovery::Watcher>>,
+
+    // ----- lifecycle -----
+    /// Set while the app is quitting so closing connections does not trigger reconnects.
+    pub quitting: AtomicBool,
 }
 
 /// Turn any displayable error into the `String` that Tauri commands return.

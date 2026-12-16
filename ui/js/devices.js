@@ -59,7 +59,17 @@ function deviceCard(d) {
   return el;
 }
 
+// Events can arrive in bursts. Never run two refreshes at once; if more events arrive
+// during one, run exactly one more afterwards.
+let refreshing = false;
+let again = false;
+
 export async function refresh() {
+  if (refreshing) {
+    again = true;
+    return;
+  }
+  refreshing = true;
   refreshBtn.classList.add('spin');
   try {
     const devices = await api.listDevices();
@@ -71,6 +81,11 @@ export async function refresh() {
     toast(e);
   } finally {
     setTimeout(() => refreshBtn.classList.remove('spin'), 300);
+    refreshing = false;
+    if (again) {
+      again = false;
+      refresh();
+    }
   }
 }
 

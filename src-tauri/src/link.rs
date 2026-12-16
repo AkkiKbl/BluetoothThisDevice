@@ -55,11 +55,7 @@ pub fn start(app: &AppHandle) -> Result<(), String> {
         ))
         .map_err(err)?;
 
-    let name = provider
-        .ServiceId()
-        .map_err(err)?
-        .AsString()
-        .map_err(err)?;
+    let name = provider.ServiceId().map_err(err)?.AsString().map_err(err)?;
     listener
         .BindServiceNameWithProtectionLevelAsync(
             &name,
@@ -85,7 +81,9 @@ pub fn stop(app: &AppHandle) {
 pub fn send(app: &AppHandle, text: &str) -> bool {
     let st = app.state::<AppState>();
     let guard = st.peer.lock().unwrap();
-    let Some(w) = guard.as_ref() else { return false };
+    let Some(w) = guard.as_ref() else {
+        return false;
+    };
     write_line(w, &wire::encode(text)).is_ok()
 }
 

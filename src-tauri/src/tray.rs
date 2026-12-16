@@ -6,12 +6,25 @@ use tauri::{
     AppHandle, Manager, Window, WindowEvent,
 };
 
+use crate::{audio, link};
+
 pub fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
     }
+}
+
+/// Quit cleanly: release the Bluetooth connections and the data link, then exit.
+fn quit_app(app: &AppHandle) {
+    let app = app.clone();
+    // Closing connections can block briefly; keep the tray menu responsive.
+    std::thread::spawn(move || {
+        audio::close_all(&app);
+        link::stop(&app);
+        app.exit(0);
+    });
 }
 
 pub fn build(app: &tauri::App) -> tauri::Result<()> {
@@ -26,7 +39,7 @@ pub fn build(app: &tauri::App) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show_main(app),
-            "quit" => app.exit(0),
+            "quit" => quit_app(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {

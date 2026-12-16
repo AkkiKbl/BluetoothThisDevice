@@ -8,11 +8,7 @@ use std::{sync::atomic::Ordering, time::Duration};
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::{
-    config, link,
-    state::AppState,
-    wire::MAX_CLIP_BYTES,
-};
+use crate::{config, link, state::AppState, wire::MAX_CLIP_BYTES};
 
 pub fn is_enabled(app: &AppHandle) -> bool {
     app.state::<AppState>().clip_sync.load(Ordering::Relaxed)
@@ -23,7 +19,9 @@ pub fn set_enabled(app: &AppHandle, enabled: bool) -> Result<(), String> {
     if enabled {
         link::start(app)?;
     }
-    app.state::<AppState>().clip_sync.store(enabled, Ordering::Relaxed);
+    app.state::<AppState>()
+        .clip_sync
+        .store(enabled, Ordering::Relaxed);
     config::save_clip_flag(app, enabled);
     Ok(())
 }
@@ -33,7 +31,9 @@ pub fn set_enabled(app: &AppHandle, enabled: bool) -> Result<(), String> {
 pub fn init(app: &AppHandle) {
     start_monitor(app.clone());
     if config::load_clip_flag(app) {
-        app.state::<AppState>().clip_sync.store(true, Ordering::Relaxed);
+        app.state::<AppState>()
+            .clip_sync
+            .store(true, Ordering::Relaxed);
         let h = app.clone();
         std::thread::spawn(move || {
             let _ = link::start(&h);
@@ -72,11 +72,12 @@ fn read_clipboard_text() -> Option<String> {
 
 fn start_monitor(app: AppHandle) {
     std::thread::spawn(move || {
-        let Ok(mut monitor) = clipboard_win::Monitor::new() else { return };
+        let Ok(mut monitor) = clipboard_win::Monitor::new() else {
+            return;
+        };
         // Password managers set this format to ask clipboard tools to ignore an item.
-        let exclude = clipboard_win::raw::register_format(
-            "ExcludeClipboardContentFromMonitorProcessing",
-        );
+        let exclude =
+            clipboard_win::raw::register_format("ExcludeClipboardContentFromMonitorProcessing");
         while matches!(monitor.recv(), Ok(true)) {
             if !is_enabled(&app) {
                 continue;
@@ -86,7 +87,9 @@ fn start_monitor(app: AppHandle) {
                     continue;
                 }
             }
-            let Some(text) = read_clipboard_text() else { continue };
+            let Some(text) = read_clipboard_text() else {
+                continue;
+            };
             if text.is_empty() || text.len() > MAX_CLIP_BYTES {
                 continue;
             }

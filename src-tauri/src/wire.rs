@@ -68,7 +68,13 @@ mod tests {
 
     #[test]
     fn roundtrip_multiline_and_backslashes() {
-        for s in ["hello", "a\nb\nc", r"C:\path\to\file", "tail\\", "mix \\n literal\nreal"] {
+        for s in [
+            "hello",
+            "a\nb\nc",
+            r"C:\path\to\file",
+            "tail\\",
+            "mix \\n literal\nreal",
+        ] {
             assert_eq!(decode(&encode(s)), s, "input: {s:?}");
         }
     }

@@ -2,9 +2,11 @@
 #![windows_subsystem = "windows"]
 
 mod audio;
+mod audio_recovery;
 mod clipboard;
 mod commands;
 mod config;
+mod discovery;
 mod link;
 mod state;
 mod tray;
@@ -17,6 +19,10 @@ const AUTOSTART_FLAG: &str = "--autostart";
 
 fn main() {
     tauri::Builder::default()
+        // Must be registered first. A second launch just brings the running app forward.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            tray::show_main(app);
+        }))
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![AUTOSTART_FLAG]),
@@ -39,6 +45,7 @@ fn main() {
                 tray::show_main(app.handle());
             }
 
+            discovery::ensure(app.handle());
             clipboard::init(app.handle());
             audio::restore(app.handle());
             Ok(())

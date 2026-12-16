@@ -111,7 +111,8 @@ Run the PC unit tests with `cargo test` in `src-tauri`.
 
 - Windows only (relies on the WinRT audio playback connection API).
 - Audio direction is phone to PC only; the PC does not send audio to the phone.
-- Connections are not restored automatically after the app restarts.
+
+Contributor and CI builds use `cargo tauri build --no-sign`, so the maintainer's signing certificate is not required. Unsigned installers may trigger Windows security warnings. Pull requests are checked by GitHub Actions (format, clippy, tests and an unsigned build).
 
 ## License
 

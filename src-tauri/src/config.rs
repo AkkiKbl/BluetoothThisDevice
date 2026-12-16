@@ -35,7 +35,11 @@ pub fn save_wanted(app: &AppHandle) {
         .iter()
         .cloned()
         .collect();
-    write(app, WANTED_FILE, &serde_json::to_string(&ids).unwrap_or_default());
+    write(
+        app,
+        WANTED_FILE,
+        &serde_json::to_string(&ids).unwrap_or_default(),
+    );
 }
 
 pub fn load_wanted(app: &AppHandle) -> Vec<String> {
