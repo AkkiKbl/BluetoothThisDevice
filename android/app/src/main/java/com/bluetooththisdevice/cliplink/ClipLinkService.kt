@@ -76,6 +76,9 @@ class ClipLinkService : Service() {
         private const val NOTIFICATION_ID = 1
 
         fun start(context: Context, address: String? = null) {
+            // A connectedDevice foreground service throws on Android 14 without this
+            // permission, so never start it until the user has granted it.
+            if (!Perms.hasBluetooth(context)) return
             val i = Intent(context, ClipLinkService::class.java)
             address?.let { i.putExtra(EXTRA_ADDRESS, it) }
             context.startForegroundService(i)

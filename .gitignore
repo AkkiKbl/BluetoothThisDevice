@@ -16,6 +16,7 @@ android/local.properties
 
 # Installers and bundles
 *.exe
+*.apk
 *.msi
 *.nsis
 

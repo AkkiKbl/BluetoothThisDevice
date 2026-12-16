@@ -4,9 +4,12 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.bluetooth.BluetoothManager
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
@@ -18,6 +21,11 @@ class MainActivity : Activity() {
     private lateinit var pcView: TextView
     private lateinit var statusView: TextView
     private val statusListener: (String) -> Unit = { statusView.text = it }
+    private var connectAfterPermission = false
+
+    private companion object {
+        const val PERMISSION_REQUEST = 1
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -112,7 +120,50 @@ class MainActivity : Activity() {
             toast("Choose your PC first")
             return
         }
+        // Without this permission the connection (and the foreground service) fails, so
+        // ask for it right here, and retry once the user has granted it.
+        if (!Perms.hasBluetooth(this)) {
+            connectAfterPermission = true
+            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), PERMISSION_REQUEST)
+            return
+        }
         ClipLinkService.start(this, address)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != PERMISSION_REQUEST) return
+        if (Perms.hasBluetooth(this)) {
+            if (connectAfterPermission) connect()
+        } else if (connectAfterPermission &&
+            !shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT)
+        ) {
+            // Android will not show the dialog again; the user must allow it in Settings.
+            showOpenSettingsDialog()
+        } else if (connectAfterPermission) {
+            toast("ClipLink needs the Nearby devices permission to connect")
+        }
+        connectAfterPermission = false
+    }
+
+    private fun showOpenSettingsDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("Allow Nearby devices")
+            .setMessage(
+                "ClipLink needs permission to connect to your PC over Bluetooth. " +
+                    "Android calls it \"Nearby devices\".\n\n" +
+                    "Tap Open settings, then Permissions > Nearby devices > Allow."
+            )
+            .setPositiveButton("Open settings") { _, _ ->
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                        .setData(Uri.fromParts("package", packageName, null))
+                )
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun sendClipboard() {
@@ -129,7 +180,7 @@ class MainActivity : Activity() {
             if (Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
         }.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-        if (wanted.isNotEmpty()) requestPermissions(wanted.toTypedArray(), 1)
+        if (wanted.isNotEmpty()) requestPermissions(wanted.toTypedArray(), PERMISSION_REQUEST)
     }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()

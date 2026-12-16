@@ -99,7 +99,7 @@ object Link {
                 setStatus("Connected to PC")
                 readLoop(app, s)
             } catch (e: SecurityException) {
-                setStatus("Bluetooth permission needed")
+                setStatus("Allow the Nearby devices permission, then tap Connect")
                 return
             } catch (e: IOException) {
                 // PC off, out of range, or the data link is switched off: retry below.
